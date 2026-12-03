@@ -15,6 +15,7 @@ const FILES: &[(&str, &str)] = &[
         ".gitignore",
         include_str!("../templates/project/.gitignore"),
     ),
+    ("LICENSE", include_str!("../templates/project/LICENSE")),
     (
         "Cargo.toml",
         include_str!("../templates/project/Cargo.toml"),
@@ -57,6 +58,12 @@ const FILES: &[(&str, &str)] = &[
     (
         "server/testing.rs",
         include_str!("../templates/project/server/testing.rs"),
+    ),
+    (
+        "server/database/migrations/0001_01_01_000000_create_users_table.rs",
+        include_str!(
+            "../templates/project/server/database/migrations/0001_01_01_000000_create_users_table.rs"
+        ),
     ),
     (
         "server/config/mod.rs",
@@ -199,45 +206,63 @@ fn make_file(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         .first()
         .ok_or("Usage: artisan make <model|handler|middleware|listener> <Name>")?;
     let name = args.get(1).ok_or("Please provide a name")?;
-    let (directory, suffix, source) = match kind.as_str() {
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err("Use only ASCII letters, numbers, and underscores in generated names".into());
+    }
+    let module = snake_case(name);
+    let (directory, source) = match kind.as_str() {
         "model" => (
             "server/models",
-            ".rs",
-            format!("#[derive(Debug, Clone)]\npub struct {name};\n"),
+            format!(
+                "use laravel::model::model;\n\n#[model]\npub struct {name} {{\n    pub id: u64,\n}}\n"
+            ),
         ),
         "handler" => (
             "server/handlers",
-            ".rs",
             format!(
                 "use laravel::inertia::{{self, Page}};\n\npub async fn show() -> Page {{\n    inertia::render(\"{name}\", ())\n}}\n"
             ),
         ),
         "middleware" => (
             "server/middleware",
-            ".rs",
             format!(
-                "use laravel::http::{{Request, Response}};\n\npub async fn {name}(_request: Request, next: laravel::http::Next) -> Response {{\n    next.run(_request).await\n}}\n"
+                "use laravel::http::{{middleware, Next}};\nuse laravel::prelude::*;\n\n#[middleware]\npub async fn {module}(request: Request, next: Next) -> Response {{\n    next.run(request).await\n}}\n"
             ),
         ),
         "listener" => (
             "server/listeners",
-            ".rs",
-            format!("pub async fn {name}() {{}}\n"),
+            format!(
+                "// Connect this listener to an event before registering it.\npub async fn {module}() {{}}\n"
+            ),
         ),
         _ => return Err(format!("Unknown generator `{kind}`").into()),
     };
-    let file_name = format!("{}{}", name.to_ascii_lowercase(), suffix);
-    let path = Path::new(directory).join(file_name);
+    let path = Path::new(directory).join(format!("{module}.rs"));
     if path.exists() {
         return Err(format!("{} already exists", path.display()).into());
     }
     fs::write(&path, source)?;
+
+    let module_file = Path::new(directory).join("mod.rs");
+    let mut module_source = fs::read_to_string(&module_file)?;
+    let declaration = format!("pub mod {module};");
+    if !module_source.lines().any(|line| line.trim() == declaration) {
+        module_source.push_str(&format!("\n{declaration}\n"));
+        fs::write(module_file, module_source)?;
+    }
     println!("Created {}", path.display());
-    println!(
-        "Add `pub mod {};` to the directory's `mod.rs` file to compile it.",
-        name.to_ascii_lowercase()
-    );
     Ok(())
+}
+
+fn snake_case(name: &str) -> String {
+    let mut result = String::new();
+    for (index, character) in name.chars().enumerate() {
+        if character.is_ascii_uppercase() && index > 0 {
+            result.push('_');
+        }
+        result.push(character.to_ascii_lowercase());
+    }
+    result
 }
 
 fn forward_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {

@@ -6,6 +6,7 @@ use crate::routes;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        .with_migrations(laravel::db::migrations!("server/database/migrations"))
         .with_routing(|routing, _| {
             routing.web(routes::web::routes).health("/up");
         })
