@@ -9,6 +9,7 @@ cargo install laravel-rust-davingm
 artisan new my-app
 cd my-app
 npm install
+artisan key:generate
 artisan dev
 ```
 

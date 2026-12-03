@@ -62,7 +62,7 @@ fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
             print_help();
             Ok(())
         }
-        Some(command) => Err(format!("Unknown command `{command}`. Run `artisan help`. ").into()),
+        Some(_) => forward_command(&args),
     }
 }
 
@@ -82,9 +82,10 @@ fn create_project(destination: &str) -> Result<(), Box<dyn std::error::Error>> {
         let contents = contents.replace("__PROJECT_NAME__", &project_name);
         fs::write(file, contents)?;
     }
+    fs::copy(path.join(".env.example"), path.join(".env"))?;
 
     println!("Created Laravel Rust app at {}", path.display());
-    println!("Next: cd {} && npm install && artisan dev", path.display());
+    println!("Next: cd {} && npm install && artisan key:generate && artisan dev", path.display());
     Ok(())
 }
 
