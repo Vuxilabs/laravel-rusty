@@ -9,7 +9,7 @@ const command = process.argv[2] ?? 'help';
 if (command === 'dev') {
     const children = [
         spawn('cargo', ['run', '--bin', 'server'], { cwd: root, stdio: 'inherit' }),
-        spawn('npm', ['run', 'dev'], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' }),
+        spawn('npm run dev', { cwd: root, stdio: 'inherit', shell: true }),
     ];
 
     let stopping = false;

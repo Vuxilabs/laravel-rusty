@@ -18,7 +18,7 @@ const FILES: &[(&str, &str)] = &[
     ("LICENSE", include_str!("../templates/project/LICENSE")),
     (
         "Cargo.toml",
-        include_str!("../templates/project/Cargo.toml"),
+        include_str!("../templates/project/Cargo.toml.template"),
     ),
     ("build.rs", include_str!("../templates/project/build.rs")),
     (
