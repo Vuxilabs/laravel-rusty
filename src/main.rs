@@ -1,6 +1,5 @@
 use std::env;
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 
 const FILES: &[(&str, &str)] = &[
@@ -15,6 +14,7 @@ const FILES: &[(&str, &str)] = &[
     ("artisan", include_str!("../templates/project/artisan")),
     ("artisan.cmd", include_str!("../templates/project/artisan.cmd")),
     (".laravel/artisan.mjs", include_str!("../templates/project/.laravel/artisan.mjs")),
+    (".laravel/cache/.gitkeep", ""),
     ("server/lib.rs", include_str!("../templates/project/server/lib.rs")),
     ("server/main.rs", include_str!("../templates/project/server/main.rs")),
     ("server/app.rs", include_str!("../templates/project/server/app.rs")),
@@ -139,5 +139,3 @@ fn print_help() {
     println!("Laravel Rust Davingm\n\nUsage:\n  artisan new <directory>\n  artisan make <model|handler|middleware|listener> <Name>\n  artisan dev\n  artisan migrate [options]\n  artisan route:list\n  artisan list\n  artisan --version");
 }
 
-#[allow(dead_code)]
-fn _io_error_is_send(_: io::Error) {}
