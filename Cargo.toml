@@ -2,5 +2,18 @@
 name = "laravel-rust-davingm"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.99"
+description = "A minimal Laravel Rust application skeleton and developer CLI"
+license = "MIT"
+repository = "https://github.com/davingm/laravel-rust-davingm"
+keywords = ["laravel", "rust", "framework", "starter"]
+categories = ["web-programming"]
+
+[[bin]]
+name = "artisan"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
 
 [dependencies]
