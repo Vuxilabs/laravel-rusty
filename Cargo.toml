@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.99"
 description = "A minimal Laravel Rust application skeleton and developer CLI"
 license = "MIT"
-repository = "https://github.com/davingm/laravel-rust-davingm"
+repository = "https://github.com/davingm/Laravel-Rusty"
 keywords = ["laravel", "rust", "framework", "starter"]
 categories = ["web-programming"]
 

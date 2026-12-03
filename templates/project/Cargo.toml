@@ -1,0 +1,17 @@
+[package]
+name = "__PROJECT_NAME__"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+default-run = "server"
+
+[lib]
+name = "app"
+path = "server/lib.rs"
+
+[[bin]]
+name = "server"
+path = "server/main.rs"
+
+[dependencies]
+laravel-rust = { version = "0.1.5", features = ["database-sqlite"] }
