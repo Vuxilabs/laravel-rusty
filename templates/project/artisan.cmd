@@ -1,2 +1,2 @@
 @echo off
-node "%~dp0.laravel\artisan.mjs" %*
+node "%~dp0.laravel\cli\artisan.js" %*

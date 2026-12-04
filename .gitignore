@@ -6,3 +6,4 @@ playground/
 .github/staging
 .github/.agents
 .github/history
+/packages/cli/node_modules/

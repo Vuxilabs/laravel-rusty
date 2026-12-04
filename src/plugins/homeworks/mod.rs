@@ -143,11 +143,11 @@ fn canonical_playground(create: bool) -> Result<PathBuf, Box<dyn std::error::Err
 }
 
 fn remove_child(playground: &Path, target: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let target = target.canonicalize()?;
-    if target.parent() != Some(playground) {
+    let parent = target.parent().ok_or("Refusing to remove the playground directory itself")?;
+    if parent.canonicalize()? != playground {
         return Err(format!("Refusing to remove a path outside playground/: {}", target.display()).into());
     }
-    remove_entry(&target)?;
+    remove_entry(target)?;
     Ok(())
 }
 
@@ -178,7 +178,7 @@ fn confirm(force: bool, prompt: &str) -> Result<(), Box<dyn std::error::Error>> 
 }
 
 fn install_artisan_cli() -> Result<(), Box<dyn std::error::Error>> {
-    let cli = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/plugins/homeworks/cli");
+    let cli = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages/cli");
     println!("\nInstalling the local TypeScript Artisan CLI...");
     run_in(&cli, "npm", &["install"])?;
     run_in(&cli, "npm", &["run", "build"])?;
@@ -212,7 +212,7 @@ fn list_projects() -> Result<(), Box<dyn std::error::Error>> {
 fn is_local_scaffold(path: &Path) -> bool {
     path.join("Cargo.toml").is_file()
         && path.join("server/lib.rs").is_file()
-        && path.join(".laravel/artisan.mjs").is_file()
+        && path.join(".laravel/cli/artisan.js").is_file()
 }
 
 fn valid_project_name(name: &str) -> bool {

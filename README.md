@@ -10,9 +10,9 @@ Before publishing a new framework version, install the current workspace version
 cargo run --bin local -- install my-app
 ```
 
-This creates `playground/my-app`, installs npm dependencies, checks the Rust app, generates its app key, and runs the first database migration. After the first use, install the CLI from this repository with `cargo install --path .`; then `local install another-app` and `local list` are available from the repository root.
+This creates `playground/my-app`, installs npm dependencies, builds the Rust app, generates its app key, runs the first database migration, and links the TypeScript Artisan CLI globally through npm. The CLI finds the nearest Rust project and forwards commands to its Rust server binary. After the first use, install the `local` command from this repository with `cargo install --path .`.
 
-Start the app with `cd playground/my-app && artisan dev` (on Windows, use `artisan.cmd dev`).
+Start the app with `cd playground/my-app && artisan dev`. Local project management commands are `local list`, `local remove my-app`, and `local remove cleanup`. Removal asks first; add `--force` to skip confirmation. Use `local install my-app --force` to replace an existing project.
 
 ## Create an application
 

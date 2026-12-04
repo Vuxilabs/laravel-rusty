@@ -8,7 +8,7 @@ license = "MIT"
 repository = "https://github.com/davingm/Laravel-Rusty"
 keywords = ["laravel", "rust", "framework", "starter"]
 categories = ["web-programming"]
-include = ["Cargo.lock", "LICENSE", "README.md", "src/**", "packages/cli/**", "templates/project/**", "!references/**", "!playground/**", "!.github/**", "!node_modules/**", "!vendor/**", "!bin/**", "!packages/**", "!test/**", "packages/cli/**", "!packages/cli/node_modules/**", "!packages/cli/dist/**"]
+include = ["Cargo.lock", "LICENSE", "README.md", "src/**", "templates/project/**", "!references/**", "!playground/**", "!.github/**", "!node_modules/**", "!vendor/**", "!bin/**", "!packages/**", "!test/**", "packages/cli/**", "!packages/cli/node_modules/**"]
 
 [[bin]]
 name = "artisan"

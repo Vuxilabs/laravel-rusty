@@ -44,8 +44,8 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../templates/project/artisan.cmd"),
     ),
     (
-        ".laravel/artisan.mjs",
-        include_str!("../templates/project/.laravel/artisan.mjs"),
+        ".laravel/cli/artisan.js",
+        include_str!("../packages/cli/dist/artisan.js"),
     ),
     (".laravel/cache/.gitkeep", ""),
     (

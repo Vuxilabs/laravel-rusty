@@ -10,8 +10,8 @@ function findProjectRoot(startDirectory: string): string | undefined {
     while (true) {
         if (
             existsSync(resolve(directory, 'Cargo.toml'))
-            && existsSync(resolve(directory, 'server', 'lib.rs'))
-            && existsSync(resolve(directory, '.laravel', 'artisan.mjs'))
+            && existsSync(resolve(directory, 'server', 'main.rs'))
+            && existsSync(resolve(directory, '.laravel', 'cli', 'artisan.js'))
         ) {
             return directory;
         }
@@ -35,17 +35,51 @@ if (args[0] === '-v' || args[0] === '--version') {
     process.exit(0);
 }
 
-const runtimeCli = resolve(projectRoot, '.laravel', 'artisan.mjs');
-const child = spawn(process.execPath, [runtimeCli, ...args], {
-    cwd: projectRoot,
-    env: process.env,
-    stdio: 'inherit',
-});
+if (args[0] === 'dev') {
+    const rust = spawn('cargo', ['run', '--bin', 'server'], {
+        cwd: projectRoot,
+        env: process.env,
+        stdio: 'inherit',
+    });
+    const vite = spawn('npm run dev', {
+        cwd: projectRoot,
+        env: process.env,
+        stdio: 'inherit',
+        shell: true,
+    });
 
-child.on('error', (error) => {
-    console.error(`artisan: unable to start the project CLI: ${error.message}`);
+    let stopping = false;
+    const stop = (signal: NodeJS.Signals = 'SIGTERM') => {
+        if (stopping) return;
+        stopping = true;
+        rust.kill(signal);
+        vite.kill(signal);
+    };
+
+    process.on('SIGINT', () => stop('SIGINT'));
+    process.on('SIGTERM', () => stop('SIGTERM'));
+    rust.on('error', reportSpawnError);
+    vite.on('error', reportSpawnError);
+    rust.on('exit', (code) => finish(code));
+    vite.on('exit', (code) => finish(code));
+
+    function finish(code: number | null): void {
+        if (!stopping && code !== 0) process.exitCode = code ?? 1;
+        stop();
+    }
+} else {
+    const child = spawn('cargo', ['run', '--bin', 'server', '--', ...args], {
+        cwd: projectRoot,
+        env: process.env,
+        stdio: 'inherit',
+    });
+    child.on('error', reportSpawnError);
+    child.on('exit', (code, signal) => {
+        process.exitCode = code ?? (signal === 'SIGINT' ? 130 : 1);
+    });
+}
+
+function reportSpawnError(error: Error): void {
+    console.error(`artisan: failed to start a project process: ${error.message}`);
     process.exitCode = 1;
-});
-child.on('exit', (code, signal) => {
-    process.exitCode = code ?? (signal === 'SIGINT' ? 130 : 1);
-});
+}

@@ -1,2 +1,2 @@
 #!/usr/bin/env sh
-exec node "$(dirname "$0")/.laravel/artisan.mjs" "$@"
+exec node "$(dirname "$0")/.laravel/cli/artisan.js" "$@"
