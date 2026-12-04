@@ -51,7 +51,7 @@ fn install(name: &str, force: bool) -> Result<(), Box<dyn std::error::Error>> {
         return Err("Project name must start with a letter or number and contain only letters, numbers, `-`, or `_`".into());
     }
 
-    let workspace = env::current_dir()?;
+    let workspace = repository_root()?;
     let playground = workspace.join("playground");
     fs::create_dir_all(&playground)?;
     let playground = playground.canonicalize()?;
@@ -112,7 +112,7 @@ fn remove(name: &str, force: bool) -> Result<(), Box<dyn std::error::Error>> {
     if !valid_project_name(name) {
         return Err("Project name must start with a letter or number and contain only letters, numbers, `-`, or `_`".into());
     }
-    let playground = canonical_playground(false)?;
+    let playground = canonical_playground()?;
     let target = playground.join(name);
     if !target.exists() {
         return Err(format!("{} does not exist", target.display()).into());
@@ -127,7 +127,7 @@ fn remove(name: &str, force: bool) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn cleanup(force: bool) -> Result<(), Box<dyn std::error::Error>> {
-    let playground = canonical_playground(false)?;
+    let playground = canonical_playground()?;
     confirm(
         force,
         "Remove every item inside playground/? This cannot be undone. [y/N] ",
@@ -140,15 +140,28 @@ fn cleanup(force: bool) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn canonical_playground(create: bool) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let path = env::current_dir()?.join("playground");
-    if create {
-        fs::create_dir_all(&path)?;
-    }
+fn canonical_playground() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let path = repository_root()?.join("playground");
     if !path.is_dir() {
         return Err(format!("{} does not exist", path.display()).into());
     }
     Ok(path.canonicalize()?)
+}
+
+fn repository_root() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let mut directory = env::current_dir()?;
+    loop {
+        if directory.join("Cargo.toml").is_file()
+            && directory.join("src/local.rs").is_file()
+            && directory.join("src/plugins/homeworks/mod.rs").is_file()
+        {
+            return Ok(directory.canonicalize()?);
+        }
+
+        if !directory.pop() {
+            return Err("Could not find the Laravel Rust repository root. Run this command inside the repository or one of its subdirectories.".into());
+        }
+    }
 }
 
 fn remove_child(playground: &Path, target: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -200,11 +213,89 @@ fn install_artisan_cli() -> Result<(), Box<dyn std::error::Error>> {
     // Running `npm link` inside a package links its executable into npm's global
     // prefix. Newer npm versions reject the redundant `--global` flag here.
     run_in(&cli, "npm", &["link", "--force"])?;
+    install_legacy_composer_shim()?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn install_legacy_composer_shim() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(app_data) = env::var_os("APPDATA") else {
+        return Ok(());
+    };
+    let app_data = PathBuf::from(app_data);
+    update_shell_launcher(&app_data.join("Composer/vendor/bin/artisan"), "composer")?;
+    update_shell_launcher(&app_data.join("npm/artisan"), "npm")?;
+    if let Some(user_profile) = env::var_os("USERPROFILE") {
+        update_shell_launcher(
+            &PathBuf::from(user_profile).join("bin/artisan"),
+            "user PATH",
+        )?;
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn update_shell_launcher(path: &Path, kind: &str) -> Result<(), Box<dyn std::error::Error>> {
+    if !path.is_file() {
+        return Ok(());
+    }
+
+    let previous = fs::read_to_string(path)?;
+    let is_legacy = previous.contains(".laravel/cli.js")
+        && previous.contains("artisan: no Laravel project found");
+    let is_our_launcher = previous.contains("LARAVEL_RUST_PROJECT_ROOT")
+        || previous.contains("@davingm/laravel-rust-cli/dist/artisan.js");
+    let is_npm_launcher = kind == "npm"
+        && previous.contains("node_modules/@davingm/laravel-rust-cli/dist/artisan.js");
+    if !is_legacy && !is_our_launcher && !is_npm_launcher {
+        println!(
+            "Found another {kind} artisan launcher at {}; leaving it unchanged.",
+            path.display()
+        );
+        return Ok(());
+    }
+
+    let backup = path.with_file_name("artisan.laravel-rust-backup");
+    if !previous.contains("LARAVEL_RUST_PROJECT_ROOT") && !backup.exists() {
+        fs::copy(path, &backup)?;
+        println!("Saved the previous {kind} launcher to {}", backup.display());
+    }
+    fs::write(path, shell_artisan_launcher())?;
+    println!("Updated the {kind} artisan launcher.");
+    Ok(())
+}
+
+#[cfg(windows)]
+fn shell_artisan_launcher() -> &'static str {
+    r#"#!/usr/bin/env sh
+project_dir="$PWD"
+while :; do
+    artisan_cli="$project_dir/.laravel/cli/artisan.js"
+    if [ -f "$project_dir/Cargo.toml" ] && [ -f "$project_dir/server/main.rs" ] && [ -f "$artisan_cli" ]; then
+        export LARAVEL_RUST_PROJECT_ROOT="$(cygpath -m "$project_dir")"
+        exec node "$(cygpath -m "$artisan_cli")" "$@"
+    fi
+
+    parent_dir=$(dirname "$project_dir")
+    if [ "$parent_dir" = "$project_dir" ]; then
+        break
+    fi
+    project_dir="$parent_dir"
+done
+
+global_modules="$(npm root -g | tr '\\' '/')"
+artisan_cli="$global_modules/@davingm/laravel-rust-cli/dist/artisan.js"
+exec node "$artisan_cli" "$@"
+"#
+}
+
+#[cfg(not(windows))]
+fn install_legacy_composer_shim() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
 fn list_projects() -> Result<(), Box<dyn std::error::Error>> {
-    let playground = env::current_dir()?.join("playground");
+    let playground = repository_root()?.join("playground");
     if !playground.exists() {
         println!("No local projects installed. Run `local install <project-name>`. ");
         return Ok(());

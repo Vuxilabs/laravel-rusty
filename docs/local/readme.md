@@ -16,5 +16,5 @@ cargo run --bin local -- remove cleanup
 # Ganti project yang sudah ada
 cargo run --bin local -- install my-app --force
 
-# Pasang launcher TypeScript dan tautkan perintah artisan ke npm global
-cargo run --bin local -- install my-app
+# `packages/cli` berisi launcher TypeScript; perintah project diteruskan ke Rust.
+# Plugin `homeworks` memasang scaffold dan CLI tersebut ke playground.

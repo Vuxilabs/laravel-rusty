@@ -16,7 +16,26 @@ function findProjectRoot(startDirectory) {
         directory = parent;
     }
 }
-const projectRoot = findProjectRoot(process.cwd());
+function gitBashPathToWindows(path) {
+    const msysPath = path.match(/^\/([a-z])\/(.*)$/i);
+    if (msysPath)
+        return `${msysPath[1].toUpperCase()}:\\${msysPath[2].replaceAll('/', '\\')}`;
+    const cygwinPath = path.match(/^\/cygdrive\/([a-z])\/(.*)$/i);
+    if (cygwinPath)
+        return `${cygwinPath[1].toUpperCase()}:\\${cygwinPath[2].replaceAll('/', '\\')}`;
+    return undefined;
+}
+const shellWorkingDirectory = process.env.PWD
+    ? gitBashPathToWindows(process.env.PWD)
+    : undefined;
+const projectRoot = [
+    process.env.LARAVEL_RUST_PROJECT_ROOT,
+    shellWorkingDirectory,
+    process.cwd(),
+]
+    .filter((directory) => Boolean(directory))
+    .map(findProjectRoot)
+    .find((directory) => Boolean(directory));
 if (!projectRoot) {
     console.error('artisan: no Laravel Rust project found in this directory or its parents.');
     process.exit(1);
