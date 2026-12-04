@@ -5,6 +5,8 @@ use std::path::PathBuf;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+pub mod plugins;
+
 const FILES: &[(&str, &str)] = &[
     (
         ".cargo/config.toml",
