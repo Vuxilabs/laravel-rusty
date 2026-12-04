@@ -14,6 +14,10 @@ include = ["Cargo.lock", "LICENSE", "README.md", "src/**", "templates/project/**
 name = "artisan"
 path = "src/main.rs"
 
+[[bin]]
+name = "local"
+path = "src/local.rs"
+
 [lib]
 path = "src/lib.rs"
 

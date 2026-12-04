@@ -2,6 +2,18 @@
 
 An MIT-licensed project generator for a small, Laravel-style Rust application layout. It uses Laravel Rust as its backend runtime and keeps application backend code in `server/` and frontend code in `app/`.
 
+## Test the package locally
+
+Before publishing a new framework version, install the current workspace version into `playground/`:
+
+```sh
+cargo run --bin local -- install my-app
+```
+
+This creates `playground/my-app`, installs npm dependencies, checks the Rust app, generates its app key, and runs the first database migration. After the first use, install the CLI from this repository with `cargo install --path .`; then `local install another-app` and `local list` are available from the repository root.
+
+Start the app with `cd playground/my-app && artisan dev` (on Windows, use `artisan.cmd dev`).
+
 ## Create an application
 
 ```sh

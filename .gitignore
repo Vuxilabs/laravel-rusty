@@ -1,5 +1,8 @@
 /target
 /references
+playground/
+
+# dot github
 .github/staging
 .github/.agents
-playground/
+.github/history
