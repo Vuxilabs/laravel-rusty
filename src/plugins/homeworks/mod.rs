@@ -17,11 +17,15 @@ pub fn run(args: Vec<String>) -> ExitCode {
 fn execute(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     match args.first().map(String::as_str) {
         Some("install") => {
-            let name = args.get(1).ok_or("Usage: local install <project-name> [--force]")?;
+            let name = args
+                .get(1)
+                .ok_or("Usage: local install <project-name> [--force]")?;
             install(name, args.iter().any(|arg| arg == "--force"))
         }
         Some("remove") => {
-            let target = args.get(1).ok_or("Usage: local remove <project-name|cleanup> [--force]")?;
+            let target = args
+                .get(1)
+                .ok_or("Usage: local remove <project-name|cleanup> [--force]")?;
             let force = args.iter().any(|arg| arg == "--force");
             if target == "cleanup" {
                 cleanup(force)
@@ -31,7 +35,7 @@ fn execute(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         }
         Some("list") => list_projects(),
         Some("--version") | Some("-V") => {
-            println!("local {}", laravel_rust_davingm::VERSION);
+            println!("local {}", crate::VERSION);
             Ok(())
         }
         Some("help") | Some("--help") | Some("-h") | None => {
@@ -69,10 +73,15 @@ fn install(name: &str, force: bool) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    println!("Installing local framework package into {}", destination.display());
+    println!(
+        "Installing local framework package into {}",
+        destination.display()
+    );
     if !destination.exists() {
-        laravel_rust_davingm::create_project(
-            destination.to_str().ok_or("Project path is not valid Unicode")?,
+        crate::create_project(
+            destination
+                .to_str()
+                .ok_or("Project path is not valid Unicode")?,
         )?;
     }
 
@@ -143,9 +152,15 @@ fn canonical_playground(create: bool) -> Result<PathBuf, Box<dyn std::error::Err
 }
 
 fn remove_child(playground: &Path, target: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let parent = target.parent().ok_or("Refusing to remove the playground directory itself")?;
+    let parent = target
+        .parent()
+        .ok_or("Refusing to remove the playground directory itself")?;
     if parent.canonicalize()? != playground {
-        return Err(format!("Refusing to remove a path outside playground/: {}", target.display()).into());
+        return Err(format!(
+            "Refusing to remove a path outside playground/: {}",
+            target.display()
+        )
+        .into());
     }
     remove_entry(target)?;
     Ok(())
@@ -182,7 +197,9 @@ fn install_artisan_cli() -> Result<(), Box<dyn std::error::Error>> {
     println!("\nInstalling the local TypeScript Artisan CLI...");
     run_in(&cli, "npm", &["install"])?;
     run_in(&cli, "npm", &["run", "build"])?;
-    run_in(&cli, "npm", &["link", "--global"])?;
+    // Running `npm link` inside a package links its executable into npm's global
+    // prefix. Newer npm versions reject the redundant `--global` flag here.
+    run_in(&cli, "npm", &["link", "--force"])?;
     Ok(())
 }
 
@@ -225,20 +242,48 @@ fn valid_project_name(name: &str) -> bool {
         })
 }
 
-fn run_in(directory: &Path, command: &str, args: &[&str]) -> Result<(), Box<dyn std::error::Error>> {
-    let executable = if cfg!(windows) && command == "npm" { "npm.cmd" } else { command };
-    let status = Command::new(executable).args(args).current_dir(directory).status()?;
+fn run_in(
+    directory: &Path,
+    command: &str,
+    args: &[&str],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let executable = if cfg!(windows) && command == "npm" {
+        "npm.cmd"
+    } else {
+        command
+    };
+    let status = Command::new(executable)
+        .args(args)
+        .current_dir(directory)
+        .status()?;
     if !status.success() {
-        return Err(format!("`{} {}` failed in {}", command, args.join(" "), directory.display()).into());
+        return Err(format!(
+            "`{} {}` failed in {}",
+            command,
+            args.join(" "),
+            directory.display()
+        )
+        .into());
     }
     Ok(())
 }
 
 fn run_server_command(directory: &Path, command: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let binary = directory.join("cargo/debug").join(if cfg!(windows) { "server.exe" } else { "server" });
-    let status = Command::new(&binary).arg(command).current_dir(directory).status()?;
+    let binary = directory.join("cargo/debug").join(if cfg!(windows) {
+        "server.exe"
+    } else {
+        "server"
+    });
+    let status = Command::new(&binary)
+        .arg(command)
+        .current_dir(directory)
+        .status()?;
     if !status.success() {
-        return Err(format!("Laravel Rust command `{command}` failed in {}", directory.display()).into());
+        return Err(format!(
+            "Laravel Rust command `{command}` failed in {}",
+            directory.display()
+        )
+        .into());
     }
     Ok(())
 }
@@ -246,10 +291,13 @@ fn run_server_command(directory: &Path, command: &str) -> Result<(), Box<dyn std
 fn has_app_key(directory: &Path) -> Result<bool, Box<dyn std::error::Error>> {
     let env_file = fs::read_to_string(directory.join(".env"))?;
     Ok(env_file.lines().any(|line| {
-        line.strip_prefix("APP_KEY=").is_some_and(|value| !value.trim().is_empty())
+        line.strip_prefix("APP_KEY=")
+            .is_some_and(|value| !value.trim().is_empty())
     }))
 }
 
 fn print_help() {
-    println!("Local Laravel Rust plugin\n\nUsage:\n  local install <project-name> [--force]\n  local remove <project-name> [--force]\n  local remove cleanup [--force]\n  local list\n  local --version");
+    println!(
+        "Local Laravel Rust plugin\n\nUsage:\n  local install <project-name> [--force]\n  local remove <project-name> [--force]\n  local remove cleanup [--force]\n  local list\n  local --version"
+    );
 }
