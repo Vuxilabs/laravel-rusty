@@ -22,7 +22,7 @@ artisan new my-app
 cd my-app
 npm install
 artisan key:generate
-artisan dev
+artisan dev --clear
 ```
 
 On Windows, use `artisan.cmd` for the generated project commands.
