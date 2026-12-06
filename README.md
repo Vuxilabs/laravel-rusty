@@ -28,3 +28,18 @@ artisan dev
 On Windows, use `artisan.cmd` for the generated project commands.
 
 The generated project maps Cargo's library and binary paths to `server/lib.rs` and `server/main.rs`. Laravel's native console commands remain available through `artisan`, while `.laravel/` stores CLI and frontend cache data. Custom Laravel console command definitions belong in `server/console/`.
+
+## Update an application
+
+```sh
+artisan update --check
+artisan update
+artisan self-update
+artisan upgrade --scaffold --dry-run
+```
+
+Runtime updates change the `laravel-rust` requirement and lockfile, then run a build check. Scaffold upgrades show a dry-run by default when requested; local edits are reported as conflicts and are not overwritten. Applying a conflict-free scaffold update stores backups in `.laravel/backups/`.
+
+## Release the framework
+
+Run `cargo release` from the repository root. It asks for a major, minor, or patch bump, checks the latest stable Laravel Rust runtime, verifies a generated scaffold before changing the runtime version, runs Rust and TypeScript checks, then asks before staging, committing, tagging, and pushing. Publishing to crates.io remains a separate step.

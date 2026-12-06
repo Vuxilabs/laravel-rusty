@@ -52,6 +52,7 @@ if (!projectRoot) {
 }
 
 const frameworkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const cliVersion = readCliVersion(projectRoot);
 const args = process.argv.slice(2);
 if (args[0] === 'update') {
     void updateRuntime(projectRoot, args.includes('--check')).catch(reportCommandError);
@@ -66,7 +67,7 @@ if (args[0] === 'update') {
     }
 } else {
 if (args[0] === '-v' || args[0] === '--version') {
-    console.log('Laravel Rust Artisan CLI 0.1.0');
+    console.log(`Laravel Rust Artisan CLI ${cliVersion}`);
     process.exit(0);
 }
 
@@ -214,6 +215,8 @@ async function selfUpdate(): Promise<void> {
     console.log(`Updating laravel-rusty CLI and templates to ${latest}...`);
     const workspace = mkdtempSync(join(tmpdir(), 'laravel-rusty-self-update-'));
     try {
+        mkdirSync(join(workspace, 'src'), { recursive: true });
+        writeFileSync(join(workspace, 'src/main.rs'), 'fn main() {}\n');
         writeFileSync(join(workspace, 'Cargo.toml'), [
             '[package]',
             'name = "laravel-rusty-update-check"',
@@ -250,7 +253,11 @@ async function selfUpdate(): Promise<void> {
 
 function runSync(command: string, args: string[], cwd: string): boolean {
     const executable = process.platform === 'win32' && command === 'npm' ? 'npm.cmd' : command;
-    return spawnSync(executable, args, { cwd, stdio: 'inherit' }).status === 0;
+    return spawnSync(executable, args, {
+        cwd,
+        stdio: 'inherit',
+        shell: process.platform === 'win32' && command === 'npm',
+    }).status === 0;
 }
 
 function askYesNo(question: string, defaultYes: boolean): Promise<boolean> {
@@ -269,6 +276,20 @@ function askYesNo(question: string, defaultYes: boolean): Promise<boolean> {
 function reportCommandError(error: unknown): void {
     console.error(`artisan: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
+}
+
+function readCliVersion(project: string): string {
+    const frameworkManifest = resolve(frameworkRoot, 'Cargo.toml');
+    if (existsSync(frameworkManifest)) {
+        const version = readFileSync(frameworkManifest, 'utf8').match(/^\s*version\s*=\s*"([^"]+)"/m)?.[1];
+        if (version) return version;
+    }
+    const scaffoldLock = resolve(project, '.laravel/scaffold.lock');
+    if (existsSync(scaffoldLock)) {
+        const version = readFileSync(scaffoldLock, 'utf8').match(/^framework\t([^\r\n]+)/m)?.[1];
+        if (version) return version;
+    }
+    return 'unknown';
 }
 
 type ScaffoldFile = { contents: string; hash: string };

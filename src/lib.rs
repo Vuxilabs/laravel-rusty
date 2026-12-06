@@ -151,7 +151,11 @@ pub fn create_project(destination: &str) -> Result<(), Box<dyn std::error::Error
         if let Some(parent) = file.parent() {
             fs::create_dir_all(parent)?;
         }
-        let contents = contents.replace("__PROJECT_NAME__", &project_name);
+        let contents = if *relative == ".laravel/cli/artisan.js" {
+            (*contents).to_owned()
+        } else {
+            contents.replace("__PROJECT_NAME__", &project_name)
+        };
         fs::write(file, &contents)?;
         scaffold_lock.push_str(&format!(
             "file\t{relative}\t{:016x}\n",

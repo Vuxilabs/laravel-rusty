@@ -102,22 +102,22 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
         check_scaffold(&root, &template_original)?;
     }
 
-    let mut manifest_updated =
+    let manifest_updated =
         set_package_version(&manifest_original, &next_framework.to_string())?;
     let cli_manifest_path = root.join("packages/cli/package.json");
     let cli_manifest_original = fs::read_to_string(&cli_manifest_path)?;
     let cli_manifest_updated =
         set_json_version(&cli_manifest_original, &next_framework.to_string())?;
-    manifest_updated = manifest_updated.replace(
-        "name = \"laravel-rust-davingm\"",
-        "name = \"laravel-rusty\"",
-    );
+    let cli_lock_path = root.join("packages/cli/package-lock.json");
+    let cli_lock_original = fs::read_to_string(&cli_lock_path)?;
+    let cli_lock_updated = set_json_lock_versions(&cli_lock_original, &next_framework.to_string())?;
     let lock_updated = update_lockfile(&lock_original, &next_framework.to_string());
 
     fs::write(&template_path, &template_updated)?;
     fs::write(&manifest_path, &manifest_updated)?;
     fs::write(&lock_path, &lock_updated)?;
     fs::write(&cli_manifest_path, &cli_manifest_updated)?;
+    fs::write(&cli_lock_path, &cli_lock_updated)?;
 
     println!("\nRunning release checks...");
     if !run_status(&root, "cargo", &["check", "--locked"])? {
@@ -125,6 +125,7 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
         restore_file(&manifest_path, &manifest_original)?;
         restore_file(&lock_path, &lock_original)?;
         restore_file(&cli_manifest_path, &cli_manifest_original)?;
+        restore_file(&cli_lock_path, &cli_lock_original)?;
         return Err(
             "cargo check failed. Resolve the errors before creating a commit or tag.".into(),
         );
@@ -134,6 +135,7 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
         restore_file(&manifest_path, &manifest_original)?;
         restore_file(&lock_path, &lock_original)?;
         restore_file(&cli_manifest_path, &cli_manifest_original)?;
+        restore_file(&cli_lock_path, &cli_lock_original)?;
         return Err(
             "TypeScript CLI build failed. Resolve the errors before creating a commit or tag."
                 .into(),
@@ -146,6 +148,7 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
         restore_file(&manifest_path, &manifest_original)?;
         restore_file(&lock_path, &lock_original)?;
         restore_file(&cli_manifest_path, &cli_manifest_original)?;
+        restore_file(&cli_lock_path, &cli_lock_original)?;
         return Err("Release cancelled; generated version changes were reverted.".into());
     }
     git_status(&root, &["add", "-A"])?;
@@ -167,7 +170,8 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
     git_status(&root, &["tag", "-a", &tag, "-m", &format!("Release {tag}")])?;
 
     if confirm("Push the commit and release tag to origin? [Y/n] ", true)? {
-        git_status(&root, &["push", "origin", "HEAD"])?;
+        let branch = git(&root, &["branch", "--show-current"])?;
+        git_status(&root, &["push", "origin", branch.trim()])?;
         git_status(&root, &["push", "origin", &format!("refs/tags/{tag}")])?;
         println!("\nReleased {tag} and pushed it to origin.");
     } else {
@@ -181,25 +185,41 @@ fn ensure_git_repository(root: &Path) -> Result<(), Box<dyn std::error::Error>> 
     if PathBuf::from(git_root.trim()).canonicalize()? != root.canonicalize()? {
         return Err("Run `cargo release` from this repository".into());
     }
+    let branch = git(root, &["branch", "--show-current"])?;
+    if branch.trim().is_empty() {
+        return Err("A release needs a checked-out branch; HEAD is detached".into());
+    }
+    git(root, &["remote", "get-url", "origin"])?;
     Ok(())
 }
 
 fn confirm_git_changes(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let status = git(root, &["status", "--porcelain"])?;
+    if status.lines().any(|line| line.starts_with("UU") || line.starts_with("AA")) {
+        return Err("Git has unresolved merge conflicts. Resolve them before releasing.".into());
+    }
     if status.trim().is_empty() {
         println!("Git check: working tree is clean.");
         return Ok(());
     }
-    println!("Git check found changes:\n{status}");
-    if !confirm(
-        "Add all current changes with `git add -A` before release? [y/N] ",
-        false,
-    )? {
-        return Err(
-            "Add or commit the changes you want included, then run `cargo release` again.".into(),
-        );
+    let staged = git(root, &["diff", "--cached", "--name-only"])?;
+    let unstaged = git(root, &["diff", "--name-only"])?;
+    let untracked = status.lines().any(|line| line.starts_with("??"));
+    if !staged.trim().is_empty() {
+        println!("Already staged:\n{staged}");
     }
-    git_status(root, &["add", "-A"])?;
+    if !unstaged.trim().is_empty() || untracked {
+        println!("Unstaged or untracked changes:\n{status}");
+        if !confirm(
+            "Add all remaining changes with `git add -A` before release? [y/N] ",
+            false,
+        )? {
+            return Err("Stage the changes you want included, then run `cargo release` again.".into());
+        }
+        git_status(root, &["add", "-A"])?;
+    } else {
+        println!("Git check: all existing changes are already staged.");
+    }
     Ok(())
 }
 
@@ -385,6 +405,39 @@ fn set_json_version(json: &str, version: &str) -> Result<String, Box<dyn std::er
         &format!("\"version\": \"{version}\""),
         1,
     ))
+}
+
+fn set_json_lock_versions(json: &str, version: &str) -> Result<String, Box<dyn std::error::Error>> {
+    let first_version_line = json
+        .lines()
+        .find(|line| line.trim_start().starts_with("\"version\""))
+        .ok_or("Missing version in packages/cli/package-lock.json")?;
+    let current = first_version_line
+        .split_once(':')
+        .and_then(|(_, value)| quoted_value(value))
+        .ok_or("Invalid CLI lockfile version")?;
+    let marker = format!("\"version\": \"{current}\"");
+    let replacement = format!("\"version\": \"{version}\"");
+    let (updated, replacements) = replace_n(&json, &marker, &replacement, 2);
+    if replacements < 2 {
+        return Err("Expected both root package versions in packages/cli/package-lock.json".into());
+    }
+    Ok(updated)
+}
+
+fn replace_n(input: &str, marker: &str, replacement: &str, count: usize) -> (String, usize) {
+    let mut output = String::with_capacity(input.len());
+    let mut remainder = input;
+    let mut replacements = 0;
+    while replacements < count {
+        let Some(index) = remainder.find(marker) else { break };
+        output.push_str(&remainder[..index]);
+        output.push_str(replacement);
+        remainder = &remainder[index + marker.len()..];
+        replacements += 1;
+    }
+    output.push_str(remainder);
+    (output, replacements)
 }
 
 fn update_lockfile(lock: &str, version: &str) -> String {
