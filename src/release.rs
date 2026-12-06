@@ -489,7 +489,10 @@ fn confirm(question: &str, default_yes: bool) -> io::Result<bool> {
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
-    let output = Command::new("git").args(args).current_dir(root).output()?;
+    let output = Command::new(git_executable())
+        .args(args)
+        .current_dir(root)
+        .output()?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr)
             .trim()
@@ -500,11 +503,32 @@ fn git(root: &Path, args: &[&str]) -> Result<String, Box<dyn std::error::Error>>
 }
 
 fn git_status(root: &Path, args: &[&str]) -> Result<(), Box<dyn std::error::Error>> {
-    let status = Command::new("git").args(args).current_dir(root).status()?;
+    let status = Command::new(git_executable())
+        .args(args)
+        .current_dir(root)
+        .status()?;
     if !status.success() {
         return Err(format!("git {} failed", args.join(" ")).into());
     }
     Ok(())
+}
+
+fn git_executable() -> PathBuf {
+    if let Some(path) = env::var_os("GIT_EXECUTABLE") {
+        return PathBuf::from(path);
+    }
+    if cfg!(windows) {
+        let candidates = [
+            env::var_os("ProgramFiles").map(|root| PathBuf::from(root).join("Git/cmd/git.exe")),
+            env::var_os("ProgramFiles(x86)")
+                .map(|root| PathBuf::from(root).join("Git/cmd/git.exe")),
+            Some(PathBuf::from(r"C:\Program Files\Git\cmd\git.exe")),
+        ];
+        if let Some(path) = candidates.into_iter().flatten().find(|path| path.is_file()) {
+            return path;
+        }
+    }
+    PathBuf::from("git")
 }
 
 fn run_status(
