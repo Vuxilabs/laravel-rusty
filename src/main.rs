@@ -10,9 +10,9 @@ fn main() {
 
 fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     match args.first().map(String::as_str) {
-        Some("new") => laravel_rusty::create_project(
-            args.get(1).ok_or("Usage: artisan new <directory>")?,
-        ),
+        Some("new") => {
+            laravel_rusty::create_project(args.get(1).ok_or("Usage: artisan new <directory>")?)
+        }
         Some("make") => make_file(&args[1..]),
         Some("dev") | Some("migrate") | Some("route:list") | Some("list") => forward_command(&args),
         Some("--version") | Some("-V") => {

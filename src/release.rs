@@ -15,7 +15,9 @@ impl Version {
         let minor = parts.next().ok_or("Missing minor version")?.parse()?;
         let patch = parts.next().ok_or("Missing patch version")?.parse()?;
         if parts.next().is_some() {
-            return Err(format!("Unsupported version `{value}`; expected MAJOR.MINOR.PATCH").into());
+            return Err(
+                format!("Unsupported version `{value}`; expected MAJOR.MINOR.PATCH").into(),
+            );
         }
         Ok(Self(major, minor, patch))
     }
@@ -80,8 +82,15 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut template_updated = template_original.clone();
     if latest_runtime > Version::parse(&current_runtime)? {
-        if confirm("Update the scaffold to the latest Laravel Rust runtime? [Y/n] ", true)? {
-            template_updated = set_dependency_version(&template_original, "laravel-rust", &latest_runtime.to_string())?;
+        if confirm(
+            "Update the scaffold to the latest Laravel Rust runtime? [Y/n] ",
+            true,
+        )? {
+            template_updated = set_dependency_version(
+                &template_original,
+                "laravel-rust",
+                &latest_runtime.to_string(),
+            )?;
             println!("Checking a generated project against Laravel Rust {latest_runtime}...");
             check_scaffold(&root, &template_updated)?;
             println!("Scaffold check passed.");
@@ -93,11 +102,16 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
         check_scaffold(&root, &template_original)?;
     }
 
-    let mut manifest_updated = set_package_version(&manifest_original, &next_framework.to_string())?;
+    let mut manifest_updated =
+        set_package_version(&manifest_original, &next_framework.to_string())?;
     let cli_manifest_path = root.join("packages/cli/package.json");
     let cli_manifest_original = fs::read_to_string(&cli_manifest_path)?;
-    let cli_manifest_updated = set_json_version(&cli_manifest_original, &next_framework.to_string())?;
-    manifest_updated = manifest_updated.replace("name = \"laravel-rust-davingm\"", "name = \"laravel-rusty\"");
+    let cli_manifest_updated =
+        set_json_version(&cli_manifest_original, &next_framework.to_string())?;
+    manifest_updated = manifest_updated.replace(
+        "name = \"laravel-rust-davingm\"",
+        "name = \"laravel-rusty\"",
+    );
     let lock_updated = update_lockfile(&lock_original, &next_framework.to_string());
 
     fs::write(&template_path, &template_updated)?;
@@ -111,14 +125,19 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
         restore_file(&manifest_path, &manifest_original)?;
         restore_file(&lock_path, &lock_original)?;
         restore_file(&cli_manifest_path, &cli_manifest_original)?;
-        return Err("cargo check failed. Resolve the errors before creating a commit or tag.".into());
+        return Err(
+            "cargo check failed. Resolve the errors before creating a commit or tag.".into(),
+        );
     }
     if !run_status(&root, "npm", &["run", "build", "--prefix", "packages/cli"])? {
         restore_file(&template_path, &template_original)?;
         restore_file(&manifest_path, &manifest_original)?;
         restore_file(&lock_path, &lock_original)?;
         restore_file(&cli_manifest_path, &cli_manifest_original)?;
-        return Err("TypeScript CLI build failed. Resolve the errors before creating a commit or tag.".into());
+        return Err(
+            "TypeScript CLI build failed. Resolve the errors before creating a commit or tag."
+                .into(),
+        );
     }
 
     println!("\nRelease files are ready. Review the Git changes before continuing.");
@@ -132,14 +151,18 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
     git_status(&root, &["add", "-A"])?;
     let default_message = format!("chore(release): {tag}");
     let message = prompt(&format!("Commit message [{default_message}]: "))?;
-    let message = if message.trim().is_empty() { default_message } else { message };
+    let message = if message.trim().is_empty() {
+        default_message
+    } else {
+        message
+    };
     if !confirm(&format!("Create commit `{message}`? [Y/n] "), true)? {
         return Err("Release stopped before commit. Staged files were left for review.".into());
     }
     git_status(&root, &["commit", "-m", &message])?;
 
     if !confirm(&format!("Create annotated tag `{tag}`? [Y/n] "), true)? {
-        return Err(format!("Commit created; tag `{tag}` was not created." ).into());
+        return Err(format!("Commit created; tag `{tag}` was not created.").into());
     }
     git_status(&root, &["tag", "-a", &tag, "-m", &format!("Release {tag}")])?;
 
@@ -168,8 +191,13 @@ fn confirm_git_changes(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     println!("Git check found changes:\n{status}");
-    if !confirm("Add all current changes with `git add -A` before release? [y/N] ", false)? {
-        return Err("Add or commit the changes you want included, then run `cargo release` again.".into());
+    if !confirm(
+        "Add all current changes with `git add -A` before release? [y/N] ",
+        false,
+    )? {
+        return Err(
+            "Add or commit the changes you want included, then run `cargo release` again.".into(),
+        );
     }
     git_status(root, &["add", "-A"])?;
     Ok(())
@@ -185,9 +213,16 @@ fn latest_crate_version(root: &Path, name: &str) -> Result<Version, Box<dyn std:
     }
     let text = String::from_utf8(output.stdout)?;
     for line in text.lines() {
-        let Some((package, value)) = line.split_once('=') else { continue };
+        let Some((package, value)) = line.split_once('=') else {
+            continue;
+        };
         if package.trim() == name {
-            let version = value.trim().trim_start_matches('"').split('"').next().unwrap_or_default();
+            let version = value
+                .trim()
+                .trim_start_matches('"')
+                .split('"')
+                .next()
+                .unwrap_or_default();
             return Version::parse(version);
         }
     }
@@ -204,18 +239,30 @@ fn check_scaffold(root: &Path, manifest: &str) -> Result<(), Box<dyn std::error:
     let id = format!("laravel-rusty-release-check-{}", std::process::id());
     let directory = env::temp_dir().join(id);
     if directory.exists() {
-        return Err(format!("Refusing to reuse existing release-check directory {}", directory.display()).into());
+        return Err(format!(
+            "Refusing to reuse existing release-check directory {}",
+            directory.display()
+        )
+        .into());
     }
     fs::create_dir_all(&directory)?;
     let result = (|| -> Result<bool, Box<dyn std::error::Error>> {
         copy_template_tree(&root.join("templates/project"), &directory)?;
         let cargo_template = directory.join("Cargo.toml.template");
-        fs::write(directory.join("Cargo.toml"), manifest.replace("__PROJECT_NAME__", "laravel-rusty-release-check"))?;
-        if cargo_template.exists() { fs::remove_file(cargo_template)?; }
+        fs::write(
+            directory.join("Cargo.toml"),
+            manifest.replace("__PROJECT_NAME__", "laravel-rusty-release-check"),
+        )?;
+        if cargo_template.exists() {
+            fs::remove_file(cargo_template)?;
+        }
         fs::copy(directory.join(".env.example"), directory.join(".env"))?;
         let cli = directory.join(".laravel/cli");
         fs::create_dir_all(&cli)?;
-        fs::copy(root.join("packages/cli/dist/artisan.js"), cli.join("artisan.js"))?;
+        fs::copy(
+            root.join("packages/cli/dist/artisan.js"),
+            cli.join("artisan.js"),
+        )?;
         run_status(&directory, "cargo", &["check"])
     })();
     let cleanup = fs::remove_dir_all(&directory);
@@ -249,19 +296,32 @@ fn copy_template_tree(source: &Path, destination: &Path) -> io::Result<()> {
 fn package_version(manifest: &str) -> Result<&str, Box<dyn std::error::Error>> {
     let mut in_package = false;
     for line in manifest.lines() {
-        if line.trim() == "[package]" { in_package = true; continue; }
-        if line.starts_with('[') { in_package = false; }
+        if line.trim() == "[package]" {
+            in_package = true;
+            continue;
+        }
+        if line.starts_with('[') {
+            in_package = false;
+        }
         if in_package && line.trim_start().starts_with("version") {
-            return quoted_value(line).ok_or_else(|| "Invalid package version in Cargo.toml".into());
+            return quoted_value(line)
+                .ok_or_else(|| "Invalid package version in Cargo.toml".into());
         }
     }
     Err("Missing [package] version in Cargo.toml".into())
 }
 
-fn dependency_version(manifest: &str, dependency: &str) -> Result<String, Box<dyn std::error::Error>> {
-    let line = manifest.lines().find(|line| line.trim_start().starts_with(&format!("{dependency} =")))
+fn dependency_version(
+    manifest: &str,
+    dependency: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let line = manifest
+        .lines()
+        .find(|line| line.trim_start().starts_with(&format!("{dependency} =")))
         .ok_or_else(|| format!("Missing `{dependency}` dependency in scaffold Cargo.toml"))?;
-    quoted_value(line).map(str::to_owned).ok_or_else(|| format!("Invalid `{dependency}` version requirement").into())
+    quoted_value(line)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("Invalid `{dependency}` version requirement").into())
 }
 
 fn quoted_value(line: &str) -> Option<&str> {
@@ -270,13 +330,20 @@ fn quoted_value(line: &str) -> Option<&str> {
     Some(&rest[..rest.find('"')?])
 }
 
-fn set_dependency_version(manifest: &str, dependency: &str, version: &str) -> Result<String, Box<dyn std::error::Error>> {
+fn set_dependency_version(
+    manifest: &str,
+    dependency: &str,
+    version: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
     let mut output = String::new();
     let mut found = false;
     for line in manifest.lines() {
         if line.trim_start().starts_with(&format!("{dependency} =")) {
             let start = line.find('"').ok_or("Invalid dependency version")? + 1;
-            let end = start + line[start..].find('"').ok_or("Invalid dependency version")?;
+            let end = start
+                + line[start..]
+                    .find('"')
+                    .ok_or("Invalid dependency version")?;
             output.push_str(&line[..start]);
             output.push_str(version);
             output.push_str(&line[end..]);
@@ -286,11 +353,16 @@ fn set_dependency_version(manifest: &str, dependency: &str, version: &str) -> Re
         }
         output.push('\n');
     }
-    if !found { return Err(format!("Missing `{dependency}` dependency").into()); }
+    if !found {
+        return Err(format!("Missing `{dependency}` dependency").into());
+    }
     Ok(output)
 }
 
-fn set_package_version(manifest: &str, version: &str) -> Result<String, Box<dyn std::error::Error>> {
+fn set_package_version(
+    manifest: &str,
+    version: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
     let old = package_version(manifest)?;
     let marker = format!("version = \"{old}\"");
     let replacement = format!("version = \"{version}\"");
@@ -298,11 +370,21 @@ fn set_package_version(manifest: &str, version: &str) -> Result<String, Box<dyn 
 }
 
 fn set_json_version(json: &str, version: &str) -> Result<String, Box<dyn std::error::Error>> {
-    let Some(line) = json.lines().find(|line| line.trim_start().starts_with("\"version\"")) else {
+    let Some(line) = json
+        .lines()
+        .find(|line| line.trim_start().starts_with("\"version\""))
+    else {
         return Err("Missing version in packages/cli/package.json".into());
     };
-    let old = line.split_once(':').and_then(|(_, value)| quoted_value(value)).ok_or("Invalid CLI package version")?;
-    Ok(json.replacen(&format!("\"version\": \"{old}\""), &format!("\"version\": \"{version}\""), 1))
+    let old = line
+        .split_once(':')
+        .and_then(|(_, value)| quoted_value(value))
+        .ok_or("Invalid CLI package version")?;
+    Ok(json.replacen(
+        &format!("\"version\": \"{old}\""),
+        &format!("\"version\": \"{version}\""),
+        1,
+    ))
 }
 
 fn update_lockfile(lock: &str, version: &str) -> String {
@@ -326,7 +408,9 @@ fn update_lockfile(lock: &str, version: &str) -> String {
     output
 }
 
-fn restore_file(path: &Path, contents: &str) -> io::Result<()> { fs::write(path, contents) }
+fn restore_file(path: &Path, contents: &str) -> io::Result<()> {
+    fs::write(path, contents)
+}
 
 fn prompt(question: &str) -> io::Result<String> {
     print!("{question}");
@@ -348,19 +432,35 @@ fn confirm(question: &str, default_yes: bool) -> io::Result<bool> {
 fn git(root: &Path, args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
     let output = Command::new("git").args(args).current_dir(root).output()?;
     if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned().into());
+        return Err(String::from_utf8_lossy(&output.stderr)
+            .trim()
+            .to_owned()
+            .into());
     }
     Ok(String::from_utf8(output.stdout)?)
 }
 
 fn git_status(root: &Path, args: &[&str]) -> Result<(), Box<dyn std::error::Error>> {
     let status = Command::new("git").args(args).current_dir(root).status()?;
-    if !status.success() { return Err(format!("git {} failed", args.join(" ")).into()); }
+    if !status.success() {
+        return Err(format!("git {} failed", args.join(" ")).into());
+    }
     Ok(())
 }
 
-fn run_status(root: &Path, command: &str, args: &[&str]) -> Result<bool, Box<dyn std::error::Error>> {
-    let executable = if cfg!(windows) && command == "npm" { "npm.cmd" } else { command };
-    let status = Command::new(executable).args(args).current_dir(root).status()?;
+fn run_status(
+    root: &Path,
+    command: &str,
+    args: &[&str],
+) -> Result<bool, Box<dyn std::error::Error>> {
+    let executable = if cfg!(windows) && command == "npm" {
+        "npm.cmd"
+    } else {
+        command
+    };
+    let status = Command::new(executable)
+        .args(args)
+        .current_dir(root)
+        .status()?;
     Ok(status.success())
 }

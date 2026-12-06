@@ -154,9 +154,9 @@ function currentRuntime(project: string): { requirement: string; locked: string 
     const dependency = manifest.match(/^\s*laravel-rust\s*=\s*\{\s*version\s*=\s*"([^"]+)"/m);
     if (!dependency) throw new Error('Cargo.toml has no laravel-rust dependency.');
     const lock = readFileSync(resolve(project, 'Cargo.lock'), 'utf8');
-    const package = lock.match(/\[\[package\]\]\s*\nname\s*=\s*"laravel-rust"\s*\nversion\s*=\s*"([^"]+)"/);
-    if (!package) throw new Error('Cargo.lock has no resolved laravel-rust version.');
-    return { requirement: dependency[1], locked: package[1] };
+    const lockedPackage = lock.match(/\[\[package\]\]\s*\nname\s*=\s*"laravel-rust"\s*\nversion\s*=\s*"([^"]+)"/);
+    if (!lockedPackage) throw new Error('Cargo.lock has no resolved laravel-rust version.');
+    return { requirement: dependency[1], locked: lockedPackage[1] };
 }
 
 function printUpdateStatus(requirement: string, locked: string, latest: string): void {
@@ -333,9 +333,14 @@ function readScaffoldBaseline(project: string): { version: string; files: Map<st
 }
 
 async function upgradeScaffold(project: string, dryRun: boolean): Promise<void> {
-    const latestFramework = await latestCrateVersion('laravel-rusty');
     const sourceVersionMatch = readFileSync(resolve(frameworkRoot, 'Cargo.toml'), 'utf8').match(/^\s*version\s*=\s*"([^"]+)"/m);
-    const sourceVersion = sourceVersionMatch?.[1] ?? latestFramework;
+    const sourceVersion = sourceVersionMatch?.[1] ?? '0.0.0';
+    let latestFramework = sourceVersion;
+    try {
+        latestFramework = await latestCrateVersion('laravel-rusty');
+    } catch {
+        console.log('Could not reach crates.io; using the scaffold bundled with this CLI.');
+    }
     const latestFiles = gatherScaffoldFiles(project);
     const baseline = readScaffoldBaseline(project);
     const changes: Array<{ path: string; file: ScaffoldFile; backup?: string }> = [];

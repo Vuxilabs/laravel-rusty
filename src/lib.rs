@@ -152,8 +152,11 @@ pub fn create_project(destination: &str) -> Result<(), Box<dyn std::error::Error
             fs::create_dir_all(parent)?;
         }
         let contents = contents.replace("__PROJECT_NAME__", &project_name);
-        fs::write(file, contents)?;
-        scaffold_lock.push_str(&format!("file\t{relative}\t{:016x}\n", scaffold_hash(&contents)));
+        fs::write(file, &contents)?;
+        scaffold_lock.push_str(&format!(
+            "file\t{relative}\t{:016x}\n",
+            scaffold_hash(&contents)
+        ));
     }
     fs::copy(path.join(".env.example"), path.join(".env"))?;
     fs::write(path.join(".laravel/scaffold.lock"), scaffold_lock)?;
