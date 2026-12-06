@@ -144,6 +144,7 @@ pub fn create_project(destination: &str) -> Result<(), Box<dyn std::error::Error
             .and_then(|name| name.to_str())
             .unwrap_or("app"),
     );
+    let mut scaffold_lock = format!("framework\t{VERSION}\n");
 
     for (relative, contents) in FILES {
         let file = path.join(relative);
@@ -152,11 +153,19 @@ pub fn create_project(destination: &str) -> Result<(), Box<dyn std::error::Error
         }
         let contents = contents.replace("__PROJECT_NAME__", &project_name);
         fs::write(file, contents)?;
+        scaffold_lock.push_str(&format!("file\t{relative}\t{:016x}\n", scaffold_hash(&contents)));
     }
     fs::copy(path.join(".env.example"), path.join(".env"))?;
+    fs::write(path.join(".laravel/scaffold.lock"), scaffold_lock)?;
 
     println!("Created Laravel Rust app at {}", path.display());
     Ok(())
+}
+
+fn scaffold_hash(contents: &str) -> u64 {
+    contents.bytes().fold(0xcbf29ce484222325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+    })
 }
 
 fn package_name(name: &str) -> String {

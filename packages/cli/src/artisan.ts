@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 function findProjectRoot(startDirectory: string): string | undefined {
     let directory = resolve(startDirectory);
@@ -50,6 +52,18 @@ if (!projectRoot) {
 }
 
 const args = process.argv.slice(2);
+if (args[0] === 'update') {
+    void updateRuntime(projectRoot, args.includes('--check')).catch(reportCommandError);
+} else if (args[0] === 'self-update') {
+    void selfUpdate().catch(reportCommandError);
+} else if (args[0] === 'upgrade') {
+    if (!args.includes('--scaffold')) {
+        console.error('Usage: artisan upgrade --scaffold [--dry-run]');
+        process.exitCode = 2;
+    } else {
+        void upgradeScaffold(projectRoot, args.includes('--dry-run')).catch(reportCommandError);
+    }
+} else {
 if (args[0] === '-v' || args[0] === '--version') {
     console.log('Laravel Rust Artisan CLI 0.1.0');
     process.exit(0);
@@ -102,4 +116,5 @@ if (args[0] === 'dev') {
 function reportSpawnError(error: Error): void {
     console.error(`artisan: failed to start a project process: ${error.message}`);
     process.exitCode = 1;
+}
 }
