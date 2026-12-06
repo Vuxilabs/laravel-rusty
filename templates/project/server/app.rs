@@ -4,9 +4,11 @@ use laravel::{Application, inertia};
 use crate::middleware::HandleInertiaRequests;
 use crate::routes;
 
+laravel::db::migrations!(fn migrations = "server/database/migrations");
+
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
-        .with_migrations(laravel::db::migrations!("server/database/migrations"))
+        .with_migrations(migrations())
         .with_routing(|routing, _| {
             routing.web(routes::web::routes).health("/up");
         })

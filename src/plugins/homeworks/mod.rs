@@ -273,7 +273,9 @@ while :; do
     artisan_cli="$project_dir/.laravel/cli/artisan.js"
     if [ -f "$project_dir/Cargo.toml" ] && [ -f "$project_dir/server/main.rs" ] && [ -f "$artisan_cli" ]; then
         export LARAVEL_RUST_PROJECT_ROOT="$(cygpath -m "$project_dir")"
-        exec node "$(cygpath -m "$artisan_cli")" "$@"
+        global_modules="$(npm root -g | tr '\\' '/')"
+        global_cli="$global_modules/@davingm/laravel-rust-cli/dist/artisan.js"
+        exec node "$global_cli" "$@"
     fi
 
     parent_dir=$(dirname "$project_dir")

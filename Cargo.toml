@@ -1,5 +1,5 @@
 [package]
-name = "laravel-rust-davingm"
+name = "laravel-rusty"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -17,6 +17,10 @@ path = "src/main.rs"
 [[bin]]
 name = "local"
 path = "src/local.rs"
+
+[[bin]]
+name = "release"
+path = "src/release.rs"
 
 [lib]
 path = "src/lib.rs"
