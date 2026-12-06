@@ -17,7 +17,7 @@ Start the app with `cd playground/my-app && artisan dev`. Local project manageme
 ## Create an application
 
 ```sh
-cargo install laravel-rust-davingm
+cargo install laravel-rusty
 artisan new my-app
 cd my-app
 npm install
