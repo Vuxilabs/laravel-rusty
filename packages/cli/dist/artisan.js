@@ -318,9 +318,15 @@ function readScaffoldBaseline(project) {
     return { version, files };
 }
 async function upgradeScaffold(project, dryRun) {
-    const latestFramework = await latestCrateVersion('laravel-rusty');
     const sourceVersionMatch = readFileSync(resolve(frameworkRoot, 'Cargo.toml'), 'utf8').match(/^\s*version\s*=\s*"([^"]+)"/m);
-    const sourceVersion = sourceVersionMatch?.[1] ?? latestFramework;
+    const sourceVersion = sourceVersionMatch?.[1] ?? '0.0.0';
+    let latestFramework = sourceVersion;
+    try {
+        latestFramework = await latestCrateVersion('laravel-rusty');
+    }
+    catch {
+        console.log('Could not reach crates.io; using the scaffold bundled with this CLI.');
+    }
     const latestFiles = gatherScaffoldFiles(project);
     const baseline = readScaffoldBaseline(project);
     const changes = [];
