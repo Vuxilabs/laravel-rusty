@@ -102,8 +102,7 @@ fn release() -> Result<(), Box<dyn std::error::Error>> {
         check_scaffold(&root, &template_original)?;
     }
 
-    let manifest_updated =
-        set_package_version(&manifest_original, &next_framework.to_string())?;
+    let manifest_updated = set_package_version(&manifest_original, &next_framework.to_string())?;
     let cli_manifest_path = root.join("packages/cli/package.json");
     let cli_manifest_original = fs::read_to_string(&cli_manifest_path)?;
     let cli_manifest_updated =
@@ -195,7 +194,10 @@ fn ensure_git_repository(root: &Path) -> Result<(), Box<dyn std::error::Error>> 
 
 fn confirm_git_changes(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let status = git(root, &["status", "--porcelain"])?;
-    if status.lines().any(|line| line.starts_with("UU") || line.starts_with("AA")) {
+    if status
+        .lines()
+        .any(|line| line.starts_with("UU") || line.starts_with("AA"))
+    {
         return Err("Git has unresolved merge conflicts. Resolve them before releasing.".into());
     }
     if status.trim().is_empty() {
@@ -214,7 +216,9 @@ fn confirm_git_changes(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
             "Add all remaining changes with `git add -A` before release? [y/N] ",
             false,
         )? {
-            return Err("Stage the changes you want included, then run `cargo release` again.".into());
+            return Err(
+                "Stage the changes you want included, then run `cargo release` again.".into(),
+            );
         }
         git_status(root, &["add", "-A"])?;
     } else {
@@ -430,7 +434,9 @@ fn replace_n(input: &str, marker: &str, replacement: &str, count: usize) -> (Str
     let mut remainder = input;
     let mut replacements = 0;
     while replacements < count {
-        let Some(index) = remainder.find(marker) else { break };
+        let Some(index) = remainder.find(marker) else {
+            break;
+        };
         output.push_str(&remainder[..index]);
         output.push_str(replacement);
         remainder = &remainder[index + marker.len()..];
