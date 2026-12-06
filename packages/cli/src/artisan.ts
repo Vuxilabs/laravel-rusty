@@ -51,6 +51,7 @@ if (!projectRoot) {
     process.exit(1);
 }
 
+const frameworkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const args = process.argv.slice(2);
 if (args[0] === 'update') {
     void updateRuntime(projectRoot, args.includes('--check')).catch(reportCommandError);
@@ -118,8 +119,6 @@ function reportSpawnError(error: Error): void {
     process.exitCode = 1;
 }
 }
-
-const frameworkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 async function latestCrateVersion(name: string): Promise<string> {
     const response = await fetch(`https://crates.io/api/v1/crates/${name}`, {
